@@ -185,10 +185,12 @@ static bool httpDownloadImpl(const std::string &url, std::vector<uint8_t> &data)
   long sz = ftell(f);
   fseek(f, 0, SEEK_SET);
   data.resize(sz);
-  fread(data.data(), 1, sz, f);
+  const bool complete = fread(data.data(), 1, sz, f) == static_cast<size_t>(sz);
   fclose(f);
   remove(tmpPath);
-  return true;
+  if (!complete)
+    fprintf(stderr, "ERROR: can't read downloaded file\n");
+  return complete;
 }
 
 #endif
