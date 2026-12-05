@@ -24,6 +24,10 @@ static const CSystemMapping gSystemNameMapping[] = {
   {"linux-android", "Android", "", false},
   {"linux-gnu", "Linux", "", true},
   {"pc-linux-gnu", "Linux", "", true},
+  // musl toolchains: "x86_64-linux-musl", "aarch64-openwrt-linux-musl" (OpenWrt SDK),
+  // "x86_64-alpine-linux-musl"; vendor-prefixed forms are handled by the fallback
+  // in gnuSystemToNormalized.
+  {"linux-musl", "Linux", "", false},
   {"pc-cygwin", "Windows", "cygwin", true},
   {"w64-mingw32", "Windows", "mingw-w64", true}
 };
@@ -53,6 +57,19 @@ std::pair<RawData, RawData> gnuSystemToNormalized(RawData systemName)
   for (const auto &mapping: gSystemNameMapping) {
     if (startsWith(systemName, mapping.GNUName))
       return std::pair(mapping.SystemName, mapping.SubSystemName);
+  }
+
+  // Unknown vendor field ("<vendor>-linux-gnu", "<vendor>-linux-musl", e.g.
+  // "openwrt-linux-musl"): drop it and match the rest of the triple once more.
+  const char *dash = static_cast<const char*>(memchr(systemName.data(), '-', systemName.size()));
+  if (dash) {
+    const std::string rest(dash + 1, systemName.data() + systemName.size());
+    if (startsWith(rest, "linux-")) {
+      for (const auto &mapping: gSystemNameMapping) {
+        if (startsWith(rest, mapping.GNUName))
+          return std::pair(mapping.SystemName, mapping.SubSystemName);
+      }
+    }
   }
 
   return std::make_pair(systemName, "");
